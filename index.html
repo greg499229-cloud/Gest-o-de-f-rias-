@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<title>Gestão de Férias TB</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+:root {
+    --bg-page: #f4f6f9;
+    --card-bg: #ffffff;
+    --text-primary: #1e2937;
+    --text-secondary: #64748b;
+    --border: #e2e8f0;
+    --btn-bg: #3b82f6;
+    --feriado-bg: #fee2e2;
+    --feriado-text: #b91c1c;
+    --trabalho-bg: #d1fae5;
+    --trabalho-text: #065f46;
+    --folga-bg: #fef3c7;
+    --folga-text: #854d0e;
+    --domingo-color: #ef4444;
+    --ok-color: #10b981;
+    --warn-color: #f59e0b;
+    --danger-color: #ef4444;
+}
+body.dark {
+    --bg-page: #0f172a;
+    --card-bg: #1e2937;
+    --text-primary: #f1f5f9;
+    --text-secondary: #94a3b8;
+    --border: #334155;
+    --btn-bg: #60a5fa;
+    --feriado-bg: #450a0a;
+    --feriado-text: #fda4af;
+    --trabalho-bg: #052e16;
+    --trabalho-text: #4ade80;
+    --folga-bg: #451a03;
+    --folga-text: #fbbf24;
+    --domingo-color: #f87171;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg-page);
+    min-height: 100vh;
+    padding: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.container {
+    width: 100%;
+    max-width: 460px;
+    margin: 0 auto;
+    background: var(--card-bg);
+    border-radius: 20px;
+    box-shadow: 0 10px 30px -5px rgba(0,0,0,0.1);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    min-height: 620px;
+}
+.app-page { display: none; flex-direction: column; flex: 1; min-height: 0; }
+.app-page.active { display: flex; }
+.header {
+    padding: 14px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+}
+.title h1 { font-size: 1.15rem; font-weight: 700; color: var(--text-primary); display: flex; align-items: center; gap: 6px; }
+.title p { font-size: 0.68rem; color: var(--text-secondary); }
+.buttons { display: flex; gap: 8px; }
+.buttons button {
+    width: 40px; height: 40px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.1rem; cursor: pointer;
+    background: var(--card-bg); color: var(--text-primary);
+    border: 1px solid var(--border);
+}
+.buttons button#shareBtn, .buttons button.primary { background: var(--btn-bg); color: white; border: none; }
+
+/* ===== LOGIN ===== */
+#pageLogin { align-items: center; justify-content: center; padding: 32px 24px; gap: 18px; flex: 1; }
+.login-logo { font-size: 2.6rem; color: var(--btn-bg); }
+.login-title { font-size: 1.3rem; font-weight: 800; color: var(--text-primary); text-align: center; }
+.login-sub { font-size: 0.8rem; color: var(--text-secondary); text-align: center; margin-bottom: 6px; }
+.pin-input {
+    width: 100%; max-width: 220px; text-align: center; letter-spacing: 6px;
+    font-size: 1.6rem; font-weight: 700; padding: 14px; border-radius: 14px;
+    border: 2px solid var(--border); background: var(--bg-page); color: var(--text-primary); outline: none;
+}
+.pin-input:focus { border-color: var(--btn-bg); }
+.btn-entrar {
+    width: 100%; max-width: 220px; background: var(--btn-bg); color: white; border: none;
+    padding: 13px; border-radius: 12px; font-weight: 700; font-size: 0.95rem; cursor: pointer;
+}
+.login-erro { color: var(--danger-color); font-size: 0.8rem; font-weight: 600; min-height: 18px; }
+
+/* ===== NAV / CALENDAR (reaproveitado) ===== */
+.nav { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--bg-page); }
+.month-year { font-size: 1.05rem; font-weight: 700; color: var(--text-primary); flex: 1; text-align: center; }
+.nav-btn {
+    width: 32px; height: 32px; border-radius: 50%; background: var(--card-bg); border: 1px solid var(--border);
+    color: var(--text-primary); display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.weekdays {
+    display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; font-size: 0.62rem;
+    font-weight: 600; color: var(--text-secondary); padding: 8px 10px 4px; border-bottom: 1px solid var(--border);
+}
+.days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; padding: 10px; }
+.day {
+    background: var(--card-bg); border: 1.5px solid var(--border); border-radius: 9px; aspect-ratio: 1 / 1;
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    padding: 3px 2px; position: relative; min-width: 0;
+}
+.day.today { border-color: #3b82f6; background: rgba(59,130,246,0.08); }
+.day.dia-ferias { border-color: transparent !important; }
+.day.dia-ferias .day-number, .day.dia-ferias .badge { color: white !important; }
+.day-number { font-size: 0.85rem; font-weight: 700; color: var(--text-primary); line-height: 1.2; }
+.domingo .day-number { color: var(--domingo-color); }
+.badge { font-size: 0.5rem; font-weight: 700; padding: 1px 3px; border-radius: 9999px; width: 88%; text-align: center; line-height: 1.25; }
+.trabalho-badge { background: var(--trabalho-bg); color: var(--trabalho-text); }
+.folga-badge { background: var(--folga-bg); color: var(--folga-text); }
+.feriado-badge {
+    position: absolute; bottom: 1px; font-size: 0.36rem; padding: 1px 3px; border-radius: 9999px;
+    background: var(--feriado-bg); color: var(--feriado-text); white-space: nowrap; max-width: 92%; overflow: hidden; text-overflow: ellipsis;
+}
+.empty-day { opacity: 0.3; border-style: dashed; aspect-ratio: 1 / 1; }
+.legenda-cal { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 14px 10px; font-size: 0.62rem; color: var(--text-secondary); }
+.legenda-item { display: flex; align-items: center; gap: 4px; }
+.legenda-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+
+/* ===== conteúdo scrollável ===== */
+.scroll-area { padding: 14px; display: flex; flex-direction: column; gap: 12px; flex: 1; overflow-y: auto; min-height: 0; }
+.form-card { background: var(--bg-page); border: 1px solid var(--border); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.form-card-title { font-size: 0.8rem; font-weight: 700; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; }
+.form-group { display: flex; flex-direction: column; gap: 5px; }
+.form-group label { font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); }
+.form-group input, .form-group select {
+    padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--card-bg); color: var(--text-primary); font-size: 0.92rem; outline: none;
+}
+.btn-primario, .btn-full {
+    background: var(--btn-bg); color: white; border: none; padding: 12px; border-radius: 10px;
+    font-weight: 700; font-size: 0.9rem; cursor: pointer; width: 100%;
+}
+.btn-secundario { background: var(--border); color: var(--text-primary); border: none; padding: 10px; border-radius: 10px; font-weight: 700; font-size: 0.85rem; cursor: pointer; }
+.btn-ok { background: var(--ok-color); color: white; border: none; padding: 8px 12px; border-radius: 8px; font-weight: 700; font-size: 0.78rem; cursor: pointer; }
+.btn-danger { background: var(--danger-color); color: white; border: none; padding: 8px 12px; border-radius: 8px; font-weight: 700; font-size: 0.78rem; cursor: pointer; }
+.aviso {
+    font-size: 0.75rem; font-weight: 600; border-radius: 8px; padding: 9px 10px; display: flex; align-items: flex-start; gap: 6px;
+}
+.aviso-warn { color: #92400e; background: #fef3c7; border: 1px solid #fcd34d; }
+.aviso-danger { color: #991b1b; background: #fee2e2; border: 1px solid #fca5a5; }
+.aviso-ok { color: #065f46; background: #d1fae5; border: 1px solid #6ee7b7; }
+.aviso:empty { display: none; }
+
+.saldo-card {
+    display: flex; align-items: center; justify-content: space-between; background: linear-gradient(135deg, var(--btn-bg), #6366f1);
+    color: white; border-radius: 14px; padding: 14px 16px;
+}
+.saldo-num { font-size: 1.8rem; font-weight: 800; }
+.saldo-label { font-size: 0.7rem; opacity: 0.9; }
+
+.item-card {
+    padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px;
+}
+.item-topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.item-nome { font-size: 0.85rem; font-weight: 700; color: var(--text-primary); }
+.item-sub { font-size: 0.72rem; color: var(--text-secondary); }
+.status-pill { font-size: 0.62rem; font-weight: 800; padding: 3px 8px; border-radius: 9999px; text-transform: uppercase; white-space: nowrap; }
+.status-pendente { background: #fef3c7; color: #854d0e; }
+.status-aprovado { background: #d1fae5; color: #065f46; }
+.status-rejeitado { background: #fee2e2; color: #b91c1c; }
+.item-acoes { display: flex; gap: 6px; margin-top: 4px; }
+.empty-list { font-size: 0.8rem; color: var(--text-secondary); font-style: italic; text-align: center; padding: 14px 0; }
+
+/* tab bar */
+.tab-bar { display: grid; border-top: 1px solid var(--border); background: var(--card-bg); }
+.tab-item {
+    padding: 10px 4px; text-align: center; color: var(--text-secondary); font-size: 0.66rem; font-weight: 600; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 3px; transition: 0.2s;
+}
+.tab-item i { font-size: 1.05rem; }
+.tab-item.active { color: var(--btn-bg); background: rgba(59,130,246,0.06); }
+.footer { text-align: center; font-size: 0.58rem; color: var(--text-secondary); padding: 7px 0; background: var(--bg-page); border-top: 1px solid var(--border); }
+
+/* Modal / toast */
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 2000; opacity: 0; visibility: hidden; transition: 0.2s; padding: 20px; }
+.modal-overlay.active { opacity: 1; visibility: visible; }
+.modal-box { background: var(--card-bg); width: 100%; max-width: 320px; border-radius: 16px; padding: 18px; text-align: left; max-height: 80vh; overflow-y: auto; }
+.modal-box h3 { color: var(--text-primary); margin-bottom: 10px; font-size: 1rem; }
+.modal-box p { color: var(--text-secondary); margin-bottom: 6px; font-size: 0.85rem; }
+.modal-close-btn { width: 100%; padding: 10px; border-radius: 8px; background: var(--btn-bg); color: white; border: none; font-weight: 600; cursor: pointer; margin-top: 10px; }
+.toast {
+    position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%) translateY(100px);
+    background: var(--text-primary); color: var(--bg-page); padding: 12px 20px; border-radius: 12px;
+    font-size: 0.85rem; font-weight: 500; opacity: 0; transition: all 0.4s ease; z-index: 3000; pointer-events: none; max-width: 90%; text-align: center;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+table.rel-table { width: 100%; border-collapse: collapse; font-size: 0.72rem; }
+table.rel-table th, table.rel-table td { padding: 6px 5px; border-bottom: 1px solid var(--border); text-align: left; color: var(--text-primary); }
+table.rel-table th { color: var(--text-secondary); font-weight: 700; font-size: 0.65rem; text-transform: uppercase; }
+
+.filtro-row { display: flex; gap: 6px; }
+.filtro-row select { flex: 1; }
+
+.loading-screen { display: flex; align-items: center; justify-content: center; flex: 1; color: var(--text-secondary); font-size: 0.85rem; gap: 8px; }
+
+@media (max-width: 380px) {
+    .badge { font-size: 0.42rem; }
+    .day-number { font-size: 0.72rem; }
+    .feriado-badge { font-size: 0.32rem; }
+}
+</style>
+</head>
+<body>
+<div class="container" id="mainContainer">
+
+  <!-- ==================== LOGIN ==================== -->
+  <div id="pageLogin" class="app-page active">
+    <div class="login-logo"><i class="fas fa-umbrella-beach"></i></div>
+    <div class="login-title">Gestão de Férias TB</div>
+    <div class="login-sub">Digite seu PIN de acesso</div>
+    <input type="password" inputmode="numeric" maxlength="6" class="pin-input" id="pinInput" placeholder="••••">
+    <div class="login-erro" id="loginErro"></div>
+    <button class="btn-entrar" id="btnEntrar">Entrar</button>
+    <button id="darkBtnLogin" style="margin-top:6px;background:none;border:none;color:var(--text-secondary);font-size:0.75rem;cursor:pointer;"><i class="fas fa-moon"></i> Alternar tema</button>
+  </div>
+
+  <!-- ==================== EMPREGADO: CALENDÁRIO ==================== -->
+  <div id="pageCalendario" class="app-page">
+    <div class="header">
+      <div class="title">
+        <h1><i class="fas fa-calendar-alt"></i> <span id="nomeFuncLogado">Escala</span></h1>
+        <p id="especFuncLogado">2 dias trabalho • 2 dias folga</p>
+      </div>
+      <div class="buttons">
+        <button id="shareBtn"><i class="fas fa-share-alt"></i></button>
+        <button id="darkBtn"><i class="fas fa-moon"></i></button>
+        <button id="logoutBtn1"><i class="fas fa-right-from-bracket"></i></button>
+      </div>
+    </div>
+    <div class="nav">
+      <button id="prevBtn" class="nav-btn"><i class="fas fa-chevron-left"></i></button>
+      <span class="month-year" id="monthYear"></span>
+      <button id="nextBtn" class="nav-btn"><i class="fas fa-chevron-right"></i></button>
+      <button id="todayBtn" style="background:var(--btn-bg);color:white;width:34px;height:34px;border:none;border-radius:50%;cursor:pointer;"><i class="fas fa-calendar-day"></i></button>
+    </div>
+    <div class="weekdays"><span>DOM</span><span>SEG</span><span>TER</span><span>QUA</span><span>QUI</span><span>SEX</span><span>SÁB</span></div>
+    <div class="days" id="daysGrid"></div>
+    <div class="legenda-cal">
+      <div class="legenda-item"><span class="legenda-dot" style="background:#f59e0b"></span>Pendente</div>
+      <div class="legenda-item"><span class="legenda-dot" style="background:#10b981"></span>Aprovado</div>
+    </div>
+  </div>
+
+  <!-- ==================== EMPREGADO: FÉRIAS ==================== -->
+  <div id="pageFerias" class="app-page">
+    <div class="header">
+      <div class="title"><h1><i class="fas fa-umbrella-beach"></i> Minhas Férias</h1><p>Solicite e acompanhe seus períodos</p></div>
+      <div class="buttons"><button id="logoutBtn2"><i class="fas fa-right-from-bracket"></i></button></div>
+    </div>
+    <div class="scroll-area">
+      <div class="saldo-card">
+        <div><div class="saldo-label">SALDO DE DIAS (ciclo atual)</div><div class="saldo-num" id="saldoFuncNum">--</div></div>
+        <i class="fas fa-umbrella-beach" style="font-size:1.8rem;opacity:0.85;"></i>
+      </div>
+      <div id="avisoVencimentoFunc"></div>
+
+      <div class="form-card">
+        <div class="form-card-title"><i class="fas fa-plus-circle"></i> Nova solicitação</div>
+        <div class="form-group"><label>Data de início</label><input type="date" id="reqDataInicio"></div>
+        <div class="form-group"><label>Quantidade de dias</label>
+          <select id="reqDias"><option value="10">10 dias</option><option value="15" selected>15 dias</option><option value="20">20 dias</option></select>
+        </div>
+        <div class="form-group"><label>Observações (opcional)</label><input type="text" id="reqObs" placeholder="Ex: prefiro início na segunda"></div>
+        <div class="aviso" id="avisoConflitoReq"></div>
+        <button class="btn-primario" id="btnSolicitar"><i class="fas fa-paper-plane"></i> Solicitar férias</button>
+      </div>
+
+      <div>
+        <h4 style="font-size:0.85rem;margin-bottom:8px;color:var(--text-primary);">Minhas solicitações</h4>
+        <div id="listaSolicFunc" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== GESTOR: PENDENTES ==================== -->
+  <div id="pageGestorPendentes" class="app-page">
+    <div class="header">
+      <div class="title"><h1><i class="fas fa-clock"></i> Pendentes</h1><p id="modoGestorLabel">Aprovação de férias</p></div>
+      <div class="buttons"><button id="darkBtnG"><i class="fas fa-moon"></i></button><button id="logoutBtn3"><i class="fas fa-right-from-bracket"></i></button></div>
+    </div>
+    <div class="scroll-area" id="listaPendentesGestor"></div>
+  </div>
+
+  <!-- ==================== GESTOR: FUNCIONÁRIOS ==================== -->
+  <div id="pageGestorFuncionarios" class="app-page">
+    <div class="header"><div class="title"><h1><i class="fas fa-users"></i> Funcionários</h1><p>Cadastro da equipe</p></div></div>
+    <div class="scroll-area">
+      <div class="form-card" id="cardCadastroFunc">
+        <div class="form-card-title"><i class="fas fa-user-plus"></i> Novo funcionário</div>
+        <div class="form-group"><label>Nome completo</label><input type="text" id="novoNome" placeholder="Nome do funcionário"></div>
+        <div class="form-group"><label>Especialidade</label>
+          <select id="novaEspecialidade">
+            <option>Mecânico</option><option>Pneumática</option><option>Elétrica</option><option>Bordo</option><option>Frente de turma</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Data de admissão</label><input type="date" id="novaAdmissao"></div>
+        <div class="form-group"><label>PIN de acesso (4 dígitos)</label><input type="text" id="novoPin" maxlength="6" inputmode="numeric" placeholder="Ex: 1234"></div>
+        <button class="btn-primario" id="btnCadastrarFunc"><i class="fas fa-check"></i> Cadastrar</button>
+      </div>
+      <div>
+        <h4 style="font-size:0.85rem;margin-bottom:8px;color:var(--text-primary);">Equipe cadastrada</h4>
+        <div id="listaFuncionarios" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== GESTOR: CALENDÁRIO GERAL ==================== -->
+  <div id="pageGestorCalendario" class="app-page">
+    <div class="header"><div class="title"><h1><i class="fas fa-calendar-week"></i> Calendário Geral</h1><p>Todas as especialidades</p></div></div>
+    <div class="nav">
+      <button id="prevBtnG" class="nav-btn"><i class="fas fa-chevron-left"></i></button>
+      <span class="month-year" id="monthYearG"></span>
+      <button id="nextBtnG" class="nav-btn"><i class="fas fa-chevron-right"></i></button>
+    </div>
+    <div class="scroll-area" id="calendarioGeralLista"></div>
+  </div>
+
+  <!-- ==================== GESTOR: RELATÓRIOS ==================== -->
+  <div id="pageGestorRelatorios" class="app-page">
+    <div class="header"><div class="title"><h1><i class="fas fa-file-excel"></i> Relatórios</h1><p>Histórico e exportação</p></div></div>
+    <div class="scroll-area">
+      <div class="filtro-row">
+        <select id="filtroEspecialidade"><option value="">Todas especialidades</option><option>Mecânico</option><option>Pneumática</option><option>Elétrica</option><option>Bordo</option><option>Frente de turma</option></select>
+        <select id="filtroStatus"><option value="">Todos status</option><option value="pendente">Pendente</option><option value="aprovado">Aprovado</option><option value="rejeitado">Rejeitado</option></select>
+      </div>
+      <div style="overflow-x:auto;"><table class="rel-table" id="tabelaRelatorio"></table></div>
+      <button class="btn-primario" id="btnExportarExcel"><i class="fas fa-file-excel"></i> Exportar Excel</button>
+      <button class="btn-secundario" id="btnCompartilharWpp"><i class="fab fa-whatsapp"></i> Compartilhar resumo (WhatsApp)</button>
+    </div>
+  </div>
+
+  <div class="tab-bar" id="tabBarEmpregado" style="grid-template-columns: 1fr 1fr;">
+    <div class="tab-item active" id="tabCalendario"><i class="fas fa-calendar-days"></i><span>Escala</span></div>
+    <div class="tab-item" id="tabFerias"><i class="fas fa-umbrella-beach"></i><span>Férias</span></div>
+  </div>
+
+  <div class="tab-bar" id="tabBarGestor" style="grid-template-columns: repeat(4,1fr); display:none;">
+    <div class="tab-item active" id="tabGPendentes"><i class="fas fa-clock"></i><span>Pendentes</span></div>
+    <div class="tab-item" id="tabGFuncionarios"><i class="fas fa-users"></i><span>Equipe</span></div>
+    <div class="tab-item" id="tabGCalendario"><i class="fas fa-calendar-week"></i><span>Calendário</span></div>
+    <div class="tab-item" id="tabGRelatorios"><i class="fas fa-file-excel"></i><span>Relatórios</span></div>
+  </div>
+
+  <div class="footer" id="footerInfo">Base escala: 01/01/2024 | Feriados Nacionais + São Luís - MA</div>
+</div>
+
+<div class="modal-overlay" id="customModal">
+  <div class="modal-box"><h3 id="modalDate"></h3><div id="modalText"></div><button class="modal-close-btn" id="modalCloseBtn">Fechar</button></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ==================== FIREBASE ====================
+const firebaseConfig = {
+  apiKey: "AIzaSyBJ635uKuUS4ffG9fJ2BbFRMBVPr0JHGo4",
+  authDomain: "escaladeferiastb.firebaseapp.com",
+  projectId: "escaladeferiastb",
+  storageBucket: "escaladeferiastb.firebasestorage.app",
+  messagingSenderId: "1034954140418",
+  appId: "1:1034954140418:web:d31683db5fa3f2f0a8701b"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+const colFuncionarios = db.collection('funcionarios');
+const colSolicitacoes = db.collection('solicitacoes');
+const docConfig = db.collection('config').doc('geral');
+
+// ==================== CONSTANTES ====================
+const ESPECIALIDADES = ['Mecânico','Pneumática','Elétrica','Bordo','Frente de turma'];
+const CORES_ESPECIALIDADE = {
+  'Mecânico':'#3b82f6','Pneumática':'#8b5cf6','Elétrica':'#f59e0b','Bordo':'#10b981','Frente de turma':'#ef4444'
+};
+const CORES_STATUS = { pendente:'#f59e0b', aprovado:'#10b981', rejeitado:'#94a3b8' };
+const SALDO_ANUAL = 30;
+
+// ==================== ESTADO ====================
+let darkMode = localStorage.getItem('darkMode') === 'true';
+let sessao = JSON.parse(sessionStorage.getItem('sessaoFerias') || 'null'); // {role, funcionarioId}
+let funcionariosCache = [];
+let solicitacoesCache = [];
+let configCache = { pinGestorEdicao: '9999', pinGestorVisualizacao: '0000' };
+let anoAtual = new Date().getFullYear();
+let mesAtual = new Date().getMonth();
+let anoAtualG = new Date().getFullYear();
+let mesAtualG = new Date().getMonth();
+let listenersAtivos = false;
+
+// ==================== HELPERS GERAIS ====================
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._to);
+  t._to = setTimeout(()=>t.classList.remove('show'), 2800);
+}
+function openModal(titulo, htmlConteudo) {
+  document.getElementById('modalDate').textContent = titulo;
+  document.getElementById('modalText').innerHTML = htmlConteudo;
+  document.getElementById('customModal').classList.add('active');
+}
+function closeModal(){ document.getElementById('customModal').classList.remove('active'); }
+function aplicarTema(escuro) {
+  document.body.classList.toggle('dark', escuro);
+  localStorage.setItem('darkMode', escuro);
+  ['darkBtn','darkBtnLogin','darkBtnG'].forEach(id=>{
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = escuro ? '<i class="fas fa-sun"></i>' : '<i class="fas fa-moon"></i>';
+  });
+}
+function formatarDataBR(iso) {
+  const d = new Date(iso + 'T00:00:00');
+  return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;
+}
+function somarDias(iso, n) {
+  const d = new Date(iso + 'T00:00:00');
+  d.setDate(d.getDate() + n);
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function calcularFimISO(inicio, dias) { return somarDias(inicio, dias - 1); }
+function diasEntre(inicioISO, dias) {
+  const arr = [];
+  let d = new Date(inicioISO + 'T00:00:00');
+  for (let i=0;i<dias;i++){
+    arr.push(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`);
+    d.setDate(d.getDate()+1);
+  }
+  return arr;
+}
+function overlapRanges(iniA, fimA, iniB, fimB) { return iniA <= fimB && iniB <= fimA; }
+
+// ==================== ESCALA / TURNO ====================
+const dataBase = new Date(2024,0,1);
+function getTurno(data) {
+  const diff = Math.floor((data - dataBase)/86400000);
+  let pos = diff % 4; if (pos<0) pos+=4;
+  return (pos===0||pos===1) ? 'Trab.' : 'Folga';
+}
+const feriadosLocaisSLZ = [
+  {mes:6,dia:29,nome:"São Pedro (São Luís)"},{mes:7,dia:28,nome:"Adesão do Maranhão"},
+  {mes:9,dia:8,nome:"Natividade de N. Sra / Aniversário de São Luís"},{mes:12,dia:8,nome:"Nossa Senhora da Conceição"}
+];
+function getFeriado(ano,mes,dia){
+  const nacionais=[[1,1,"Confraternização Universal"],[4,21,"Tiradentes"],[5,1,"Dia do Trabalho"],
+    [9,7,"Independência do Brasil"],[10,12,"Nossa Senhora Aparecida"],[11,2,"Finados"],
+    [11,15,"Proclamação da República"],[11,20,"Dia da Consciência Negra"],[12,25,"Natal"]];
+  for (let f of nacionais) if (f[0]===mes && f[1]===dia) return f[2];
+  const data = new Date(ano,mes-1,dia);
+  function getEaster(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mesE=Math.floor((h+l-7*m+114)/31),diaE=((h+l-7*m+114)%31)+1;return new Date(y,mesE-1,diaE);}
+  const easter=getEaster(ano), carnaval=new Date(easter), sexta=new Date(easter), corpus=new Date(easter);
+  carnaval.setDate(easter.getDate()-47); sexta.setDate(easter.getDate()-2); corpus.setDate(easter.getDate()+60);
+  if (data.toDateString()===carnaval.toDateString()) return "Carnaval";
+  if (data.toDateString()===sexta.toDateString()) return "Sexta-Feira Santa";
+  if (data.toDateString()===easter.toDateString()) return "Páscoa";
+  if (data.toDateString()===corpus.toDateString()) return "Corpus Christi";
+  if (mes===6 && dia===24) return "São João (São Luís)";
+  for (let p of feriadosLocaisSLZ) if (p.mes===mes && p.dia===dia) return p.nome;
+  return null;
+}
+
+// ==================== CICLO / SALDO ====================
+function calcularCicloAtual(dataAdmissaoISO) {
+  const hoje = new Date(); hoje.setHours(0,0,0,0);
+  const admissao = new Date(dataAdmissaoISO + 'T00:00:00');
+  let inicioCiclo = new Date(hoje.getFullYear(), admissao.getMonth(), admissao.getDate());
+  if (inicioCiclo > hoje) inicioCiclo.setFullYear(inicioCiclo.getFullYear()-1);
+  const fimCiclo = new Date(inicioCiclo); fimCiclo.setFullYear(fimCiclo.getFullYear()+1); fimCiclo.setDate(fimCiclo.getDate()-1);
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  return { inicio: iso(inicioCiclo), fim: iso(fimCiclo) };
+}
+function calcularSaldo(funcionario) {
+  const ciclo = calcularCicloAtual(funcionario.dataAdmissao);
+  const usados = solicitacoesCache
+    .filter(s => s.funcionarioId===funcionario.id && s.status!=='rejeitado' && s.dataInicio>=ciclo.inicio && s.dataInicio<=ciclo.fim)
+    .reduce((acc,s)=>acc+s.dias, 0);
+  return { saldo: Math.max(0, SALDO_ANUAL - usados), usados, ciclo };
+}
+
+// ==================== CONFLITO DE ESPECIALIDADE ====================
+function checarConflitos(especialidade, inicioISO, dias, ignorarFuncionarioId, ignorarSolicitacaoId) {
+  const fimISO = calcularFimISO(inicioISO, dias);
+  return solicitacoesCache.filter(s =>
+    s.especialidade === especialidade &&
+    s.status !== 'rejeitado' &&
+    s.funcionarioId !== ignorarFuncionarioId &&
+    s.id !== ignorarSolicitacaoId &&
+    overlapRanges(inicioISO, fimISO, s.dataInicio, s.dataFim)
+  );
+}
+
+// ==================== LOGIN ====================
+async function carregarConfig() {
+  const snap = await docConfig.get();
+  if (snap.exists) {
+    configCache = snap.data();
+  } else {
+    await docConfig.set(configCache);
+  }
+}
+
+async function tentarLogin() {
+  const pin = document.getElementById('pinInput').value.trim();
+  const erroEl = document.getElementById('loginErro');
+  erroEl.textContent = '';
+  if (!pin) { erroEl.textContent = 'Digite um PIN.'; return; }
+
+  if (pin === configCache.pinGestorEdicao) {
+    sessao = { role: 'gestor-edicao' };
+  } else if (pin === configCache.pinGestorVisualizacao) {
+    sessao = { role: 'gestor-visualizacao' };
+  } else {
+    const func = funcionariosCache.find(f => f.pin === pin && f.ativo !== false);
+    if (func) sessao = { role: 'empregado', funcionarioId: func.id };
+  }
+
+  if (!sessao) { erroEl.textContent = 'PIN inválido. Tente novamente.'; return; }
+  sessionStorage.setItem('sessaoFerias', JSON.stringify(sessao));
+  iniciarSessao();
+}
+
+function logout() {
+  sessao = null;
+  sessionStorage.removeItem('sessaoFerias');
+  document.getElementById('pinInput').value = '';
+  mostrarPagina('pageLogin');
+}
+
+// ==================== NAVEGAÇÃO DE PÁGINAS ====================
+function mostrarPagina(id) {
+  document.querySelectorAll('.app-page').forEach(p=>p.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function iniciarSessao() {
+  if (!sessao) { mostrarPagina('pageLogin'); return; }
+  if (sessao.role === 'empregado') {
+    document.getElementById('tabBarEmpregado').style.display = 'grid';
+    document.getElementById('tabBarGestor').style.display = 'none';
+    const func = funcionariosCache.find(f=>f.id===sessao.funcionarioId);
+    if (!func) { logout(); return; }
+    document.getElementById('nomeFuncLogado').textContent = func.nome;
+    document.getElementById('especFuncLogado').textContent = func.especialidade + ' • escala 2x2';
+    mostrarPagina('pageCalendario');
+    renderizarCalendarioFuncionario();
+    renderizarFerias();
+  } else {
+    document.getElementById('tabBarEmpregado').style.display = 'none';
+    document.getElementById('tabBarGestor').style.display = 'grid';
+    document.getElementById('modoGestorLabel').textContent = sessao.role==='gestor-edicao' ? 'Aprovação de férias (edição)' : 'Modo somente visualização';
+    document.getElementById('cardCadastroFunc').style.display = sessao.role==='gestor-edicao' ? 'flex' : 'none';
+    document.getElementById('btnExportarExcel').style.display = 'block';
+    mostrarPagina('pageGestorPendentes');
+    renderizarPendentesGestor();
+    renderizarFuncionariosGestor();
+    renderizarRelatorio();
+  }
+}
+
+// ==================== FIRESTORE LISTENERS ====================
+function iniciarListeners() {
+  if (listenersAtivos) return;
+  listenersAtivos = true;
+  colFuncionarios.onSnapshot(snap => {
+    funcionariosCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    if (sessao) rerenderizarAtual();
+  });
+  colSolicitacoes.onSnapshot(snap => {
+    solicitacoesCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    if (sessao) rerenderizarAtual();
+  });
+}
+function rerenderizarAtual() {
+  if (!sessao) return;
+  if (sessao.role === 'empregado') {
+    renderizarCalendarioFuncionario();
+    renderizarFerias();
+  } else {
+    renderizarPendentesGestor();
+    renderizarFuncionariosGestor();
+    renderizarRelatorio();
+    if (document.getElementById('pageGestorCalendario').classList.contains('active')) renderizarCalendarioGeral();
+  }
+}
+
+// ==================== EMPREGADO: CALENDÁRIO ====================
+function renderizarCalendarioFuncionario() {
+  const func = funcionariosCache.find(f=>f.id===sessao.funcionarioId);
+  if (!func) return;
+  const primeiroDia = new Date(anoAtual, mesAtual, 1);
+  const ultimoDia = new Date(anoAtual, mesAtual+1, 0);
+  const startWeek = primeiroDia.getDay();
+  const totalDias = ultimoDia.getDate();
+  const hoje = new Date(); hoje.setHours(0,0,0,0);
+
+  const minhasSolic = solicitacoesCache.filter(s=>s.funcionarioId===func.id && s.status!=='rejeitado');
+  const mapaDias = {};
+  minhasSolic.forEach(s => diasEntre(s.dataInicio, s.dias).forEach(key => mapaDias[key] = s.status));
+
+  const grid = document.getElementById('daysGrid');
+  grid.innerHTML = '';
+  for (let i=0;i<startWeek;i++){ const e=document.createElement('div'); e.className='day empty-day'; grid.appendChild(e); }
+  for (let d=1; d<=totalDias; d++){
+    const dataAtual = new Date(anoAtual, mesAtual, d);
+    const turno = getTurno(dataAtual);
+    const feriado = getFeriado(anoAtual, mesAtual+1, d);
+    const isDomingo = dataAtual.getDay()===0;
+    const isHoje = dataAtual.getFullYear()===hoje.getFullYear() && dataAtual.getMonth()===hoje.getMonth() && dataAtual.getDate()===hoje.getDate();
+    const key = `${anoAtual}-${String(mesAtual+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const statusFerias = mapaDias[key];
+
+    const dayDiv = document.createElement('div');
+    dayDiv.className = `day ${isDomingo?'domingo':''} ${isHoje?'today':''} ${statusFerias?'dia-ferias':''}`;
+    if (statusFerias) dayDiv.style.background = CORES_STATUS[statusFerias];
+
+    const num = document.createElement('div'); num.className='day-number'; num.textContent=d; dayDiv.appendChild(num);
+    const badge = document.createElement('div'); badge.className=`badge ${turno==='Trab.'?'trabalho-badge':'folga-badge'}`; badge.textContent=turno; dayDiv.appendChild(badge);
+    if (feriado) {
+      const fer = document.createElement('div'); fer.className='feriado-badge'; fer.textContent='🎉 '+feriado;
+      fer.addEventListener('click', e=>{ e.stopPropagation(); openModal(`${d}/${mesAtual+1}/${anoAtual}`, feriado); });
+      dayDiv.appendChild(fer);
+    }
+    grid.appendChild(dayDiv);
+  }
+  const meses=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+  document.getElementById('monthYear').textContent = `${meses[mesAtual]} ${anoAtual}`;
+}
+
+// ==================== EMPREGADO: FÉRIAS ====================
+function renderizarFerias() {
+  const func = funcionariosCache.find(f=>f.id===sessao.funcionarioId);
+  if (!func) return;
+  const { saldo, ciclo } = calcularSaldo(func);
+  document.getElementById('saldoFuncNum').textContent = saldo + ' dias';
+
+  const hoje = new Date();
+  const fimCicloDate = new Date(ciclo.fim + 'T00:00:00');
+  const diasParaFim = Math.floor((fimCicloDate - hoje)/86400000);
+  const avisoVenc = document.getElementById('avisoVencimentoFunc');
+  if (diasParaFim <= 60 && diasParaFim >= 0 && saldo > 0) {
+    avisoVenc.innerHTML = `<div class="aviso aviso-danger"><i class="fas fa-triangle-exclamation"></i> Atenção: seu ciclo de férias vence em ${diasParaFim} dias (${formatarDataBR(ciclo.fim)}) e você ainda tem ${saldo} dias não utilizados.</div>`;
+  } else {
+    avisoVenc.innerHTML = '';
+  }
+
+  if (!document.getElementById('reqDataInicio').value) {
+    document.getElementById('reqDataInicio').value = new Date().toISOString().split('T')[0];
+  }
+
+  const minhas = solicitacoesCache.filter(s=>s.funcionarioId===func.id).sort((a,b)=> b.dataInicio.localeCompare(a.dataInicio));
+  const lista = document.getElementById('listaSolicFunc');
+  if (minhas.length===0) { lista.innerHTML = '<p class="empty-list">Nenhuma solicitação ainda.</p>'; }
+  else {
+    lista.innerHTML = '';
+    minhas.forEach(s=>{
+      const conflitos = checarConflitos(s.especialidade, s.dataInicio, s.dias, null, s.id);
+      const item = document.createElement('div');
+      item.className='item-card';
+      item.style.borderLeft = `4px solid ${CORES_STATUS[s.status]}`;
+      item.innerHTML = `
+        <div class="item-topo">
+          <div><div class="item-nome">${formatarDataBR(s.dataInicio)} → ${formatarDataBR(s.dataFim)}</div>
+          <div class="item-sub">${s.dias} dias${s.observacoes ? ' • '+s.observacoes : ''}</div></div>
+          <span class="status-pill status-${s.status}">${s.status}</span>
+        </div>
+        ${conflitos.length>0 ? `<div class="aviso aviso-danger"><i class="fas fa-triangle-exclamation"></i> Conflito com ${conflitos.map(c=>c.funcionarioNome).join(', ')} (mesma especialidade)</div>` : ''}
+        ${s.status==='pendente' ? `<div class="item-acoes"><button class="btn-danger" data-cancelar="${s.id}"><i class="fas fa-xmark"></i> Cancelar</button></div>` : ''}
+      `;
+      lista.appendChild(item);
+    });
+    lista.querySelectorAll('[data-cancelar]').forEach(btn=>{
+      btn.addEventListener('click', async e=>{
+        await colSolicitacoes.doc(e.currentTarget.dataset.cancelar).delete();
+        showToast('Solicitação cancelada.');
+      });
+    });
+  }
+
+  atualizarAvisoConflitoForm();
+}
+
+function atualizarAvisoConflitoForm() {
+  const func = funcionariosCache.find(f=>f.id===sessao.funcionarioId);
+  const inicio = document.getElementById('reqDataInicio').value;
+  const dias = parseInt(document.getElementById('reqDias').value);
+  const avisoEl = document.getElementById('avisoConflitoReq');
+  if (!func || !inicio) { avisoEl.innerHTML=''; return; }
+  const conflitos = checarConflitos(func.especialidade, inicio, dias, func.id, null);
+  if (conflitos.length>0) {
+    avisoEl.className='aviso aviso-danger';
+    avisoEl.innerHTML = `<i class="fas fa-triangle-exclamation"></i> Este período conflita com ${conflitos.map(c=>c.funcionarioNome).join(', ')} (mesma especialidade: ${func.especialidade}). Você ainda pode solicitar, mas o gestor será alertado.`;
+  } else {
+    const turnoInicio = getTurno(new Date(inicio+'T00:00:00'));
+    if (turnoInicio !== 'Trab.') {
+      avisoEl.className='aviso aviso-warn';
+      avisoEl.innerHTML = `<i class="fas fa-circle-info"></i> O dia escolhido é uma folga na escala. Você pode solicitar mesmo assim.`;
+    } else { avisoEl.innerHTML=''; }
+  }
+}
+
+async function solicitarFerias() {
+  const func = funcionariosCache.find(f=>f.id===sessao.funcionarioId);
+  const inicio = document.getElementById('reqDataInicio').value;
+  const dias = parseInt(document.getElementById('reqDias').value);
+  const obs = document.getElementById('reqObs').value.trim();
+  if (!inicio) { showToast('Selecione uma data de início.'); return; }
+
+  const { saldo } = calcularSaldo(func);
+  if (dias > saldo) {
+    showToast(`Saldo insuficiente: você tem ${saldo} dias disponíveis no ciclo atual.`);
+    return;
+  }
+
+  const fim = calcularFimISO(inicio, dias);
+  const conflitos = checarConflitos(func.especialidade, inicio, dias, func.id, null);
+
+  await colSolicitacoes.add({
+    funcionarioId: func.id,
+    funcionarioNome: func.nome,
+    especialidade: func.especialidade,
+    dataInicio: inicio,
+    dataFim: fim,
+    dias: dias,
+    observacoes: obs,
+    status: 'pendente',
+    conflito: conflitos.length>0,
+    criadoEm: new Date().toISOString()
+  });
+
+  document.getElementById('reqObs').value = '';
+  showToast(conflitos.length>0 ? 'Solicitação enviada com alerta de conflito!' : 'Solicitação enviada! Aguarde aprovação do gestor.');
+}
+
+// ==================== GESTOR: PENDENTES ====================
+function renderizarPendentesGestor() {
+  const pendentes = solicitacoesCache.filter(s=>s.status==='pendente').sort((a,b)=>a.dataInicio.localeCompare(b.dataInicio));
+  const container = document.getElementById('listaPendentesGestor');
+  const podeEditar = sessao.role === 'gestor-edicao';
+  if (pendentes.length===0) { container.innerHTML = '<p class="empty-list">Nenhuma solicitação pendente.</p>'; return; }
+  container.innerHTML = '';
+  pendentes.forEach(s=>{
+    const conflitos = checarConflitos(s.especialidade, s.dataInicio, s.dias, s.funcionarioId, s.id);
+    const item = document.createElement('div');
+    item.className='item-card';
+    item.style.borderLeft = `4px solid ${CORES_ESPECIALIDADE[s.especialidade]}`;
+    item.innerHTML = `
+      <div class="item-topo">
+        <div><div class="item-nome">${s.funcionarioNome}</div><div class="item-sub">${s.especialidade} • ${formatarDataBR(s.dataInicio)} → ${formatarDataBR(s.dataFim)} (${s.dias} dias)</div>
+        ${s.observacoes?`<div class="item-sub">"${s.observacoes}"</div>`:''}</div>
+      </div>
+      ${conflitos.length>0 ? `<div class="aviso aviso-danger"><i class="fas fa-triangle-exclamation"></i> Conflito de especialidade com ${conflitos.map(c=>`${c.funcionarioNome} (${c.status})`).join(', ')}</div>` : ''}
+      ${podeEditar ? `<div class="item-acoes"><button class="btn-ok" data-aprovar="${s.id}"><i class="fas fa-check"></i> Aprovar</button><button class="btn-danger" data-rejeitar="${s.id}"><i class="fas fa-xmark"></i> Rejeitar</button></div>` : ''}
+    `;
+    container.appendChild(item);
+  });
+  if (podeEditar) {
+    container.querySelectorAll('[data-aprovar]').forEach(btn=>{
+      btn.addEventListener('click', async e=>{
+        const id = e.currentTarget.dataset.aprovar;
+        const s = solicitacoesCache.find(x=>x.id===id);
+        const conflitos = checarConflitos(s.especialidade, s.dataInicio, s.dias, s.funcionarioId, s.id).filter(c=>c.status==='aprovado');
+        if (conflitos.length>0 && !confirm(`Atenção: já existe(m) férias aprovadas de ${conflitos.map(c=>c.funcionarioNome).join(', ')} na mesma especialidade neste período. Aprovar mesmo assim?`)) return;
+        await colSolicitacoes.doc(id).update({ status:'aprovado', respondidoEm: new Date().toISOString() });
+        showToast('Solicitação aprovada!');
+      });
+    });
+    container.querySelectorAll('[data-rejeitar]').forEach(btn=>{
+      btn.addEventListener('click', async e=>{
+        const id = e.currentTarget.dataset.rejeitar;
+        await colSolicitacoes.doc(id).update({ status:'rejeitado', respondidoEm: new Date().toISOString() });
+        showToast('Solicitação rejeitada.');
+      });
+    });
+  }
+}
+
+// ==================== GESTOR: FUNCIONÁRIOS ====================
+function renderizarFuncionariosGestor() {
+  const podeEditar = sessao.role === 'gestor-edicao';
+  const lista = document.getElementById('listaFuncionarios');
+  const ativos = funcionariosCache.filter(f=>f.ativo!==false).sort((a,b)=>a.nome.localeCompare(b.nome));
+  if (ativos.length===0) { lista.innerHTML='<p class="empty-list">Nenhum funcionário cadastrado.</p>'; return; }
+  lista.innerHTML='';
+  ativos.forEach(f=>{
+    const { saldo, ciclo } = calcularSaldo(f);
+    const item = document.createElement('div');
+    item.className='item-card';
+    item.style.borderLeft = `4px solid ${CORES_ESPECIALIDADE[f.especialidade]}`;
+    item.innerHTML = `
+      <div class="item-topo">
+        <div><div class="item-nome">${f.nome}</div><div class="item-sub">${f.especialidade} • admissão ${formatarDataBR(f.dataAdmissao)}</div>
+        <div class="item-sub">Saldo: <strong>${saldo} dias</strong> (ciclo até ${formatarDataBR(ciclo.fim)})</div></div>
+      </div>
+      ${podeEditar ? `<div class="item-acoes"><button class="btn-danger" data-remover="${f.id}"><i class="fas fa-user-xmark"></i> Desativar</button></div>` : ''}
+    `;
+    lista.appendChild(item);
+  });
+  if (podeEditar) {
+    lista.querySelectorAll('[data-remover]').forEach(btn=>{
+      btn.addEventListener('click', async e=>{
+        if (!confirm('Desativar este funcionário? Ele perderá o acesso ao app.')) return;
+        await colFuncionarios.doc(e.currentTarget.dataset.remover).update({ ativo:false });
+        showToast('Funcionário desativado.');
+      });
+    });
+  }
+}
+
+async function cadastrarFuncionario() {
+  const nome = document.getElementById('novoNome').value.trim();
+  const especialidade = document.getElementById('novaEspecialidade').value;
+  const admissao = document.getElementById('novaAdmissao').value;
+  const pin = document.getElementById('novoPin').value.trim();
+  if (!nome || !admissao || !pin) { showToast('Preencha todos os campos.'); return; }
+  if (funcionariosCache.some(f=>f.pin===pin)) { showToast('Já existe um funcionário com esse PIN. Escolha outro.'); return; }
+  if (pin === configCache.pinGestorEdicao || pin === configCache.pinGestorVisualizacao) { showToast('Esse PIN é reservado ao gestor. Escolha outro.'); return; }
+
+  await colFuncionarios.add({ nome, especialidade, dataAdmissao: admissao, pin, ativo:true, criadoEm: new Date().toISOString() });
+  document.getElementById('novoNome').value='';
+  document.getElementById('novoPin').value='';
+  document.getElementById('novaAdmissao').value='';
+  showToast('Funcionário cadastrado!');
+}
+
+// ==================== GESTOR: CALENDÁRIO GERAL ====================
+function renderizarCalendarioGeral() {
+  const meses=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+  document.getElementById('monthYearG').textContent = `${meses[mesAtualG]} ${anoAtualG}`;
+  const container = document.getElementById('calendarioGeralLista');
+
+  const primeiroDia = new Date(anoAtualG, mesAtualG, 1);
+  const inicioMesISO = `${anoAtualG}-${String(mesAtualG+1).padStart(2,'0')}-01`;
+  const fimMesISO = `${anoAtualG}-${String(mesAtualG+1).padStart(2,'0')}-${String(new Date(anoAtualG,mesAtualG+1,0).getDate()).padStart(2,'0')}`;
+
+  const doMes = solicitacoesCache.filter(s => s.status!=='rejeitado' && overlapRanges(s.dataInicio, s.dataFim, inicioMesISO, fimMesISO))
+    .sort((a,b)=>a.dataInicio.localeCompare(b.dataInicio));
+
+  if (doMes.length===0) { container.innerHTML = '<p class="empty-list">Nenhuma férias neste mês.</p>'; return; }
+
+  container.innerHTML = '';
+  doMes.forEach(s=>{
+    const conflitos = checarConflitos(s.especialidade, s.dataInicio, s.dias, s.funcionarioId, s.id);
+    const item = document.createElement('div');
+    item.className='item-card';
+    item.style.borderLeft = `4px solid ${CORES_ESPECIALIDADE[s.especialidade]}`;
+    item.innerHTML = `
+      <div class="item-topo">
+        <div><div class="item-nome">${s.funcionarioNome}</div><div class="item-sub">${s.especialidade} • ${formatarDataBR(s.dataInicio)} → ${formatarDataBR(s.dataFim)}</div></div>
+        <span class="status-pill status-${s.status}">${s.status}</span>
+      </div>
+      ${conflitos.length>0 ? `<div class="aviso aviso-danger"><i class="fas fa-triangle-exclamation"></i> Conflito com ${conflitos.map(c=>c.funcionarioNome).join(', ')}</div>` : ''}
+    `;
+    container.appendChild(item);
+  });
+}
+
+// ==================== GESTOR: RELATÓRIOS ====================
+function relatorioFiltrado() {
+  const espec = document.getElementById('filtroEspecialidade').value;
+  const status = document.getElementById('filtroStatus').value;
+  return solicitacoesCache
+    .filter(s => (!espec || s.especialidade===espec) && (!status || s.status===status))
+    .sort((a,b)=> b.dataInicio.localeCompare(a.dataInicio));
+}
+function renderizarRelatorio() {
+  const dados = relatorioFiltrado();
+  const tabela = document.getElementById('tabelaRelatorio');
+  let html = '<tr><th>Funcionário</th><th>Especialidade</th><th>Início</th><th>Fim</th><th>Dias</th><th>Status</th></tr>';
+  if (dados.length===0) html += '<tr><td colspan="6" style="text-align:center;font-style:italic;">Nenhum registro</td></tr>';
+  dados.forEach(s=>{
+    html += `<tr><td>${s.funcionarioNome}</td><td>${s.especialidade}</td><td>${formatarDataBR(s.dataInicio)}</td><td>${formatarDataBR(s.dataFim)}</td><td>${s.dias}</td><td>${s.status}</td></tr>`;
+  });
+  tabela.innerHTML = html;
+}
+function exportarExcel() {
+  const dados = relatorioFiltrado().map(s=>({
+    Funcionario: s.funcionarioNome, Especialidade: s.especialidade,
+    Inicio: formatarDataBR(s.dataInicio), Fim: formatarDataBR(s.dataFim),
+    Dias: s.dias, Status: s.status, Observacoes: s.observacoes || ''
+  }));
+  if (dados.length===0) { showToast('Nada para exportar com esse filtro.'); return; }
+  const ws = XLSX.utils.json_to_sheet(dados);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Ferias');
+  XLSX.writeFile(wb, `relatorio_ferias_${Date.now()}.xlsx`);
+}
+function compartilharResumoWpp() {
+  const dados = relatorioFiltrado().slice(0,15);
+  if (dados.length===0) { showToast('Nada para compartilhar com esse filtro.'); return; }
+  let texto = '*Resumo de Férias*%0A%0A';
+  dados.forEach(s=>{
+    texto += `${s.funcionarioNome} (${s.especialidade}): ${formatarDataBR(s.dataInicio)} a ${formatarDataBR(s.dataFim)} - ${s.status}%0A`;
+  });
+  window.open(`https://wa.me/?text=${texto}`, '_blank');
+}
+
+// ==================== COMPARTILHAR ESCALA (empregado) ====================
+async function compartilharEscala() {
+  try {
+    const element = document.getElementById('pageCalendario');
+    const canvas = await html2canvas(element, { scale:2, backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--card-bg').trim()||'#ffffff', useCORS:true, allowTaint:true, logging:false });
+    canvas.toBlob(async blob=>{
+      if (!blob) return;
+      const file = new File([blob],'escala.png',{type:'image/png'});
+      if (navigator.share) { try { await navigator.share({title:'Escala', files:[file]}); } catch(_){} }
+      else { const link=document.createElement('a'); link.download=`escala_${mesAtual+1}_${anoAtual}.png`; link.href=URL.createObjectURL(blob); link.click(); }
+    }, 'image/png');
+  } catch { showToast('Erro ao compartilhar.'); }
+}
+
+// ==================== INIT ====================
+document.addEventListener('DOMContentLoaded', async () => {
+  aplicarTema(darkMode);
+  const loading = document.createElement('div');
+  document.getElementById('pageLogin').style.opacity = '0.5';
+
+  try {
+    await carregarConfig();
+    const snapF = await colFuncionarios.get();
+    funcionariosCache = snapF.docs.map(d=>({id:d.id,...d.data()}));
+    const snapS = await colSolicitacoes.get();
+    solicitacoesCache = snapS.docs.map(d=>({id:d.id,...d.data()}));
+  } catch(e) {
+    console.error(e);
+    showToast('Erro ao conectar ao servidor. Verifique sua internet.');
+  }
+  document.getElementById('pageLogin').style.opacity = '1';
+  iniciarListeners();
+
+  if (sessao) { iniciarSessao(); } else { mostrarPagina('pageLogin'); }
+
+  // Login
+  document.getElementById('btnEntrar').addEventListener('click', tentarLogin);
+  document.getElementById('pinInput').addEventListener('keydown', e=>{ if (e.key==='Enter') tentarLogin(); });
+  document.getElementById('darkBtnLogin').addEventListener('click', ()=>{ darkMode=!darkMode; aplicarTema(darkMode); });
+  document.getElementById('darkBtn').addEventListener('click', ()=>{ darkMode=!darkMode; aplicarTema(darkMode); });
+  document.getElementById('darkBtnG').addEventListener('click', ()=>{ darkMode=!darkMode; aplicarTema(darkMode); });
+  document.getElementById('logoutBtn1').addEventListener('click', logout);
+  document.getElementById('logoutBtn2').addEventListener('click', logout);
+  document.getElementById('logoutBtn3').addEventListener('click', logout);
+
+  // Empregado - calendário
+  document.getElementById('prevBtn').addEventListener('click', ()=>{ if(mesAtual===0){mesAtual=11;anoAtual--;}else mesAtual--; renderizarCalendarioFuncionario(); });
+  document.getElementById('nextBtn').addEventListener('click', ()=>{ if(mesAtual===11){mesAtual=0;anoAtual++;}else mesAtual++; renderizarCalendarioFuncionario(); });
+  document.getElementById('todayBtn').addEventListener('click', ()=>{ const h=new Date(); anoAtual=h.getFullYear(); mesAtual=h.getMonth(); renderizarCalendarioFuncionario(); });
+  document.getElementById('shareBtn').addEventListener('click', compartilharEscala);
+
+  document.getElementById('tabCalendario').addEventListener('click', ()=>{
+    document.getElementById('tabFerias').classList.remove('active'); document.getElementById('tabCalendario').classList.add('active');
+    mostrarPagina('pageCalendario'); renderizarCalendarioFuncionario();
+  });
+  document.getElementById('tabFerias').addEventListener('click', ()=>{
+    document.getElementById('tabCalendario').classList.remove('active'); document.getElementById('tabFerias').classList.add('active');
+    mostrarPagina('pageFerias'); renderizarFerias();
+  });
+
+  // Empregado - férias
+  document.getElementById('reqDataInicio').addEventListener('change', atualizarAvisoConflitoForm);
+  document.getElementById('reqDias').addEventListener('change', atualizarAvisoConflitoForm);
+  document.getElementById('btnSolicitar').addEventListener('click', solicitarFerias);
+
+  // Gestor - tabs
+  function ativarTabGestor(tabId, pageId) {
+    document.querySelectorAll('#tabBarGestor .tab-item').forEach(t=>t.classList.remove('active'));
+    document.getElementById(tabId).classList.add('active');
+    mostrarPagina(pageId);
+  }
+  document.getElementById('tabGPendentes').addEventListener('click', ()=>{ ativarTabGestor('tabGPendentes','pageGestorPendentes'); renderizarPendentesGestor(); });
+  document.getElementById('tabGFuncionarios').addEventListener('click', ()=>{ ativarTabGestor('tabGFuncionarios','pageGestorFuncionarios'); renderizarFuncionariosGestor(); });
+  document.getElementById('tabGCalendario').addEventListener('click', ()=>{ ativarTabGestor('tabGCalendario','pageGestorCalendario'); renderizarCalendarioGeral(); });
+  document.getElementById('tabGRelatorios').addEventListener('click', ()=>{ ativarTabGestor('tabGRelatorios','pageGestorRelatorios'); renderizarRelatorio(); });
+
+  document.getElementById('prevBtnG').addEventListener('click', ()=>{ if(mesAtualG===0){mesAtualG=11;anoAtualG--;}else mesAtualG--; renderizarCalendarioGeral(); });
+  document.getElementById('nextBtnG').addEventListener('click', ()=>{ if(mesAtualG===11){mesAtualG=0;anoAtualG++;}else mesAtualG++; renderizarCalendarioGeral(); });
+
+  document.getElementById('btnCadastrarFunc').addEventListener('click', cadastrarFuncionario);
+  document.getElementById('filtroEspecialidade').addEventListener('change', renderizarRelatorio);
+  document.getElementById('filtroStatus').addEventListener('change', renderizarRelatorio);
+  document.getElementById('btnExportarExcel').addEventListener('click', exportarExcel);
+  document.getElementById('btnCompartilharWpp').addEventListener('click', compartilharResumoWpp);
+
+  const modal = document.getElementById('customModal');
+  document.getElementById('modalCloseBtn').addEventListener('click', closeModal);
+  modal.addEventListener('click', e=>{ if (e.target===modal) closeModal(); });
+});
+</script>
+</body>
+</html>
